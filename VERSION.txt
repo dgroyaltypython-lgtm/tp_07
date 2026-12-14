@@ -1,0 +1,1 @@
+TradePulse Desktop 1.4.0 — MCX commodity option-chain support

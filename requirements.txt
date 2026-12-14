@@ -1,0 +1,5 @@
+ttkbootstrap>=1.10.1
+pymongo>=4.6
+reportlab>=4.0
+python-dotenv>=1.0
+openpyxl>=3.1.5,<4
