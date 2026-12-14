@@ -1,51 +1,79 @@
-# TradePulse Desktop 1.4.0 — MongoDB OI Snapshot Manager
+# TradePulse OI — Android Trading Journal & Snapshot Analyzer
 
-Windows desktop trading journal and NSE / MCX option-chain snapshot analyzer built with Python, ttkbootstrap and MongoDB.
+Flutter Android app for a personal trading journal, NSE and MCX option-chain snapshot analysis, reports, WhatsApp trade setups and an in-app Black–Scholes calculator.
 
-## Setup
-1. Install Python 3.10+ and MongoDB Community Server, then start the MongoDB service.
-2. Extract the ZIP and run `run_windows.bat`. It creates a virtual environment and installs dependencies, including `openpyxl` for Excel workbook import.
-3. For MongoDB Atlas, set `MONGODB_URI` before launching (default: `mongodb://localhost:27017`).
+## v1.4.0 — MCX Commodity option-chain support
+- Keeps the existing NSE option-chain CSV workflow and NSE history separate and unchanged.
+- Adds a **NSE / MCX Commodity** selector in OI Analyzer.
+- MCX imports accept `.xlsx`, `.xls` and `.csv` files. The supplied `sample_data/mcx-commodity-option-chain-sample.xlsx` is the workbook format used to map the importer.
+- Reads the two-level CALLS / PUTS header structure and identifies columns by header name rather than hard-coded positions:
+  - CALLS side: `OI (Lots)`, `LTP`.
+  - Middle column: `Strike Price`.
+  - PUTS side: `LTP`, `OI (Lots)`.
+- MCX comparisons use **LTP delta and OI (Lots) delta between two saved uploads**. The workbook's daily `Abs. Chng` and `Chng in OI` fields are not used as snapshot-to-snapshot deltas.
+- MCX CE and PE are classified independently as Short Build-up, Short Covering, Fresh Long Build-up or Long Unwinding.
+- MCX snapshots are stored in a separate local preference key (`oi_commodity_snapshots`); NSE remains in `oi_snapshots`.
+- After selecting a commodity file, the app asks for a **commodity + expiry series key** (for example `GOLD 05JAN2027`). Reuse the same key for every snapshot of that exact contract/expiry; change it when switching contracts. This prevents comparing two different commodities or expiries accidentally.
+- The app filters out strike placeholders where both CE and PE have no LTP/OI market data. Missing values are treated as unavailable, not zero.
+- The uploaded MCX workbook does not contain IV or underlying spot. Enter both manually in the Black–Scholes calculator. LTP and strike can be prefilled from the selected snapshot; IV is not fabricated.
 
-## v1.4.0 MCX Commodity option-chain support
-- The OI Analyzer now has an **NSE / MCX Commodity** market selector.
-- Existing NSE CSV parsing, old NSE `series_key` values and saved NSE snapshots are retained.
-- MCX imports accept `.xlsx` and `.csv`. The importer reads the first populated worksheet and detects the two-level CALLS / PUTS layout by column names.
-- MCX field mapping: CALLS `OI (Lots)` and `LTP`; middle `Strike Price`; PUTS `LTP` and `OI (Lots)`.
-- Each new MCX upload compares LTP and OI (Lots) with the immediately previous saved snapshot for the same commodity/expiry series. It deliberately does not use the worksheet's daily `Abs. Chng` / `Chng in OI` fields as snapshot deltas.
-- A **MCX commodity / expiry key** field lets you label the series (for example `GOLD 05JAN2027`). Reuse the same key for successive snapshots of the same contract and expiry; change it for a different commodity or expiry. This prevents mixing contracts when downloads share the generic `mcxindia.xlsx` filename.
-- MCX snapshots are marked with `market=MCX` and `oi_unit=lots`; MCX series keys are namespaced (`mcx::...`). Old NSE series keys remain unchanged for backward compatibility.
-- Empty strike placeholders with no CE or PE LTP/OI values are ignored. Missing values remain unavailable and do not create artificial zero-change signals.
-- The supplied MCX workbook maps to 124 populated strike rows. It is a single baseline sample; upload a later matching file under the same series key to calculate market positioning.
+## OI data management (v1.2+)
+- Delete individual snapshots from OI Analyzer → Snapshot history.
+- **Flush all OI Analyzer data** permanently removes both NSE and MCX snapshots after confirmation.
+- Trades, trading journal, reports and saved Black–Scholes assumptions are not deleted by OI flush.
+- Snapshot history shows filenames and timestamps. The app retains at most the latest 10 uploads per selected market.
+- Export strike-by-strike CE/PE comparison as CSV.
+- Duplicate snapshot values are detected within the same contract series and are not added twice.
+- Deleting a snapshot rebuilds the latest comparison against the nearest remaining earlier snapshot in the same series.
 
-## Existing OI features retained
-- Snapshot-to-snapshot CE and PE classification: Short Build-up, Short Covering, Fresh Long Build-up and Long Unwinding.
-- Snapshot history with filename, imported time, market, series and matching-strike count.
-- Delete an individual OI snapshot and rebuild the latest comparison against the nearest remaining snapshot in the same series.
-- **Flush ALL OI data** permanently clears all NSE and MCX records in `option_snapshots` after confirmation. It does not delete `trades` or `app_settings`.
-- Export current strike-by-strike OI analysis to CSV; PCR and signal-count summaries.
-- Duplicate repeat-upload detection within a series.
+## OI signal definitions
+The app compares **current LTP with previous LTP** and **current OI with previous OI** independently for CE and PE. It does not use daily exchange `CHNG` or `CHNG IN OI` fields as snapshot deltas.
 
-## OI interpretation
-| Premium delta | OI delta | Signal |
+| Premium delta | OI delta | Classification |
 |---|---|---|
 | Down | Up | Short Build-up |
 | Up | Down | Short Covering |
 | Up | Up | Fresh Long Build-up |
 | Down | Down | Long Unwinding |
+| No clear movement | Any | Neutral / No clear signal |
 
-Premium delta = latest LTP minus previous LTP. OI delta = latest OI minus previous OI. For MCX, OI is displayed and calculated in lots. For NSE, OI remains contracts as provided by the source file.
+## Upload workflow
+1. Open OI Analyzer and select **NSE** or **MCX Commodity**.
+2. Upload the first file for the selected instrument/contract and expiry. It becomes the baseline.
+3. For MCX, enter a series key such as `GOLD 05JAN2027`; reuse exactly that key for subsequent snapshots of the same contract and expiry.
+4. Upload a later snapshot. TradePulse compares the latest LTP and OI against the previous snapshot in that same series.
+5. Enter a strike or tap it in the comparison list to see separate CE and PE status.
 
-## Black–Scholes calculator
-Use the **B&S Calculator** tab. Strike and market LTP load from the latest selected-market snapshot; IV loads if the file contains it. The MCX sample has no IV or underlying spot, so enter those manually. Verify expiry and risk-free-rate/dividend assumptions. The calculator's settings are saved in MongoDB `app_settings`.
+The supplied `mcxindia.xlsx` sample maps to 124 populated strike rows after empty strike placeholders are removed. Only one MCX snapshot was supplied, so it is a parser/input sample and baseline; a second later export is needed to produce actual MCX signal comparisons.
 
-## Trade journal
-Dashboard P&L / counts / win rate; add, edit and delete trades; search and date filters; CSV/PDF reports; WhatsApp trade-tip composer.
+## Other features retained
+- Dashboard with trade count, realised P&L and win rate.
+- Add/edit/delete trade records, journal search and date range filter.
+- Trading journal CSV export and PDF reports.
+- WhatsApp/share-sheet tip builder for BUY/SELL, entry, stop-loss, targets and reasoning. You confirm and send the message.
+- In-app Black–Scholes calculator with theoretical call/put prices and Greeks.
 
-## MongoDB collections
-- `trades`: trading journal records.
-- `option_snapshots`: NSE and MCX OI snapshots, identified by market and series.
-- `app_settings`: Black–Scholes assumptions and saved MCX series label.
+## Black–Scholes data notes
+The calculator loads strike and LTP from the active market's latest saved option-chain snapshot. If IV exists in the file it can prefill it; the MCX sample does not provide IV, so enter volatility manually. The MCX workbook also does not contain underlying spot, so enter spot manually. Verify expiry, rate and any dividend assumptions before calculating. See `BLACK_SCHOLES.md` for model formulas and conventions.
+
+## Codemagic build — important repository layout
+The `codemagic.yaml` file is at the **project root** in this ZIP. After extracting, open the `TradePulse_OI` folder, select **all files and folders inside it** (including the hidden `.gitignore` and `codemagic.yaml`), and upload/push those contents directly to the **root of the GitHub repository**. Do not put the entire `TradePulse_OI` folder inside another repository folder.
+
+The GitHub repository root must look like this:
+```text
+repository-root/
+  codemagic.yaml
+  pubspec.yaml
+  lib/
+  assets/
+  sample_data/
+  README.md
+  .gitignore
+```
+
+Then connect that GitHub repository in Codemagic, click **Check for configuration file**, select workflow `tradepulse-android-release`, run the workflow, and download `app-release.apk` from build artifacts..
+
+The workflow regenerates the Android platform folder, sets Android `compileSdk` to 36, resolves dependencies and builds the release APK. The project uses `excel_community` to read Excel workbooks, so Flutter/Dart stable must resolve the package SDK requirement (Dart 3.6+). A full Flutter release build was not run in this packaging environment; run Codemagic for compilation verification.
 
 ## Limitations
-This app analyses uploaded files only. It does not fetch live market data or place orders. MCX signals are descriptive comparisons between two snapshots, not predictions or guaranteed trading advice.
+This is uploaded-file, offline analysis. It does not fetch live market prices, execute trades or guarantee market direction. The MCX sample has no spot or IV. Signals are descriptive snapshot changes, not predictions or trading recommendations.

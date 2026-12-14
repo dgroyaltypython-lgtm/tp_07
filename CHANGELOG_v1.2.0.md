@@ -1,9 +1,10 @@
-# TradePulse Desktop OI Data Management Upgrade
+# TradePulse OI Android v1.2.0
 
-- Added OI snapshot history window and per-snapshot delete.
-- Added confirmed flush-all that deletes only MongoDB `option_snapshots`; `trades` is kept.
-- After deleting a snapshot, latest signals are recalculated against the most recent remaining snapshot from the same normalized file series.
-- Added strike-by-strike OI comparison CSV export.
-- Added PCR and signal-count summary.
-- Normalized common export suffixes and added duplicate-upload detection.
-- Added `.env` loading via python-dotenv and first-run `.env` creation in the Windows launcher.
+- Added snapshot history with individual snapshot deletion.
+- Added confirmed flush-all operation that clears only `oi_snapshots`, preserving `trades`.
+- Added OI comparison CSV export.
+- Added snapshot timestamps and auto-retention label (latest 10).
+- Improved Android file picking by requesting file bytes through the Storage Access Framework.
+- Made CSV daily change fields optional; current LTP and OI are the required fields.
+- Added identical-snapshot duplicate upload guard.
+- Added OI PCR and market-positioning signal distribution to the analyzer.
